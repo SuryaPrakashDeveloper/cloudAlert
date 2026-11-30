@@ -1,0 +1,35 @@
+{
+  "name": "cloudalert",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "local:setup": "node scripts/local-postgres.mjs setup",
+    "local:start": "node scripts/local-postgres.mjs start",
+    "local:stop": "node scripts/local-postgres.mjs stop",
+    "db:migrate": "node --env-file-if-exists=.env.local src/database/migrate.ts",
+    "db:seed": "node --env-file-if-exists=.env.local src/database/seed.ts",
+    "worker": "node --env-file-if-exists=.env.local src/worker/index.ts",
+    "worker:once": "node --env-file-if-exists=.env.local src/worker/index.ts --once",
+    "test:queue": "node --env-file-if-exists=.env.local --test tests/job-queue.test.ts",
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build --webpack",
+    "start": "next start --hostname 127.0.0.1",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "pg": "^8.16.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "~5.9.3"
+  }
+}
