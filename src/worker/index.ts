@@ -1,40 +1,47 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import { database } from '../database/connection.ts';
+import { endDatabase } from '../database/connection.ts';
 import { claimDueJob, complete, perform, retry, scheduleWorkspaceCheck } from '../modules/jobs/queue.ts';
+import { checkHealth, checkSilence } from './monitoring.ts';
+import { runSlot } from './schedule.ts';
 
-const once = process.argv.includes('--once');
-let stopping = false;
-let nextScheduleCheck = 0;
-process.on('SIGINT', () => { stopping = true; });
-process.on('SIGTERM', () => { stopping = true; });
+const shutdown = new AbortController();
+process.on('SIGINT', () => shutdown.abort());
+process.on('SIGTERM', () => shutdown.abort());
 
-async function tick() {
-  if (Date.now() >= nextScheduleCheck) {
-    await scheduleWorkspaceCheck();
-    nextScheduleCheck = Date.now() + 5000;
-  }
+async function processJob() {
   const job = await claimDueJob();
-  if (!job) return false;
+  if (!job) return;
   try {
     const result = await perform(job);
     if (await complete(job, result)) console.log('Completed', job.job_type, '#' + job.id, result);
   } catch (error) {
     await retry(job, error instanceof Error ? error.message : 'Job execution failed');
-    if (once) throw error;
+    throw error;
   }
-  return true;
 }
 
-try {
-  do {
-    let worked = false;
-    try { worked = await tick(); }
-    catch (error) {
-      if (once) throw error;
-      console.error('Worker cycle failed:', error instanceof Error ? error.message : 'unknown reason');
-    }
-    if (!worked && !once && !stopping) await delay(1500);
-  } while (!once && !stopping);
-} finally {
-  await database().end();
+async function repeat(name: string, milliseconds: number, work: () => Promise<void>) {
+  while (!shutdown.signal.aborted) {
+    try { await work(); }
+    catch (error) { console.error(name, error instanceof Error ? error.message : 'Cycle failed'); }
+    const untilBoundary = milliseconds - Date.now() % milliseconds;
+    try { await delay(untilBoundary, undefined, { signal: shutdown.signal }); }
+    catch (error) { if (!shutdown.signal.aborted) throw error; }
+  }
 }
+
+const health = () => runSlot('health_check', 10, checkHealth);
+const silence = () => runSlot('heartbeat_silence', 10, checkSilence);
+try {
+  if (process.argv.includes('--once')) {
+    await Promise.all([scheduleWorkspaceCheck(), health(), silence()]);
+    await processJob();
+  } else {
+    await Promise.all([
+      repeat('Workspace schedule', 60000, scheduleWorkspaceCheck),
+      repeat('Health check', 10000, health),
+      repeat('Silence check', 10000, silence),
+      repeat('Job dispatch', 1500, processJob),
+    ]);
+  }
+} finally { await endDatabase(); }

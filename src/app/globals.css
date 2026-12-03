@@ -30,7 +30,10 @@ td { border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .muted, .empty, .login-card p { color: var(--muted); }
 .empty { padding: 16px 18px; }
 .status { display: inline-block; border-radius: 5px; padding: 2px 8px; background: #edf1f6; color: #3a536a; text-transform: capitalize; font-size: 12px; font-weight: 650; }
-.completed { color: #146050; background: #e1f4ed; }
+.completed, .healthy { color: #146050; background: #e1f4ed; }
+.detail { display: block; font-size: 12px; color: var(--muted); }
+.service-down { color: #982f2a; background: #fcece8; }
+.collector-silent, .pending-warning { color: #775015; background: #fff0ce; }
 .failed, .login-card .error { color: #982f2a; }
 .failed { background: #fcece8; }
 .quiet, .primary { border-radius: 7px; font-weight: 600; }

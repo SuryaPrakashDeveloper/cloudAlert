@@ -2,35 +2,40 @@ import { database } from '../database/connection';
 import { requireAdmin } from '../modules/auth/session';
 import { Brand } from './brand';
 import { signOut } from './actions';
+import { loadEnvironments, monitoringStatus } from '../modules/monitoring/overview';
+import { LiveRefresh } from './live-refresh';
 
 export const dynamic = 'force-dynamic';
 
-type Environment = { id: string; slug: string; name: string; owner: string; last_telemetry_at: Date | null };
 type Job = { id: string; job_type: string; status: string; run_at: Date; finished_at: Date | null; attempts: number };
 const timestamp = (date: Date | null) => date ? date.toISOString().replace('T', ' ').slice(0, 19) : '—';
 
 export default async function Overview() {
   await requireAdmin();
   const [environments, jobs] = await Promise.all([
-    database().query<Environment>(`
-      SELECT e.id, s.slug, e.name, t.name AS owner, e.last_telemetry_at
-      FROM environments e JOIN services s ON s.id = e.service_id JOIN teams t ON t.id = s.owner_team_id
-      ORDER BY s.slug, e.name`),
+    loadEnvironments(),
     database().query<Job>(`
       SELECT id, job_type, status, run_at, finished_at, attempts FROM job_queue ORDER BY id DESC LIMIT 8`)
   ]);
   return <>
+    <LiveRefresh/>
     <header><div className="container topbar"><Brand/><form action={signOut}><button className="quiet">Sign out</button></form></div></header>
     <main className="container overview">
       <div className="title-row"><h1>Monitoring overview</h1><a className="quiet" href="/">Refresh</a></div>
       <section aria-labelledby="env-heading">
-        <h2 id="env-heading">Service environments <small>{environments.rows.length}</small></h2>
-        <div className="table-wrap"><table><thead><tr><th>Service</th><th>Environment</th><th>Owner</th><th>Last heartbeat (UTC)</th></tr></thead>
-          <tbody>{environments.rows.map(env => <tr key={env.id}>
-            <td className="identifier">{env.slug}</td><td>{env.name}</td><td>{env.owner}</td>
-            <td>{env.last_telemetry_at ? timestamp(env.last_telemetry_at) : 'Awaiting telemetry'}</td>
-          </tr>)}</tbody></table>
-          {!environments.rowCount && <p className="empty">No environments registered. Run the database seed to add the demo environment.</p>}
+        <h2 id="env-heading">Service environments <small>{environments.length}</small></h2>
+        <div className="table-wrap"><table><thead><tr><th>Service / environment</th><th>Status</th><th>Health check (UTC)</th><th>Collector check (UTC)</th><th>Last heartbeat (UTC)</th></tr></thead>
+          <tbody>{environments.map(env => {
+            const status = monitoringStatus(env);
+            return <tr key={env.id}>
+              <td><span className="identifier">{env.slug} / {env.name}</span><span className="detail">{env.owner}</span></td>
+              <td><span className={'status ' + status.toLowerCase().replaceAll(' ', '-')}>{status}</span></td>
+              <td>{timestamp(env.health_checked)}<span className="detail">{env.health_detail}</span></td>
+              <td>{timestamp(env.silence_checked)}<span className="detail">{env.silence_detail}</span></td>
+              <td>{env.last_telemetry_at ? timestamp(env.last_telemetry_at) : 'Awaiting telemetry'}</td>
+            </tr>;
+          })}</tbody></table>
+          {!environments.length && <p className="empty">No environments registered. Run the database seed to add the demo environment.</p>}
         </div>
       </section>
       <section aria-labelledby="jobs-heading">

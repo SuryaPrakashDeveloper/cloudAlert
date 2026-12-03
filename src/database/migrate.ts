@@ -1,6 +1,6 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { database, transaction } from './connection.ts';
+import { endDatabase, transaction } from './connection.ts';
 
 const directory = new URL('./migrations/', import.meta.url);
 try {
@@ -23,5 +23,5 @@ try {
   });
   console.log('Database schema is current.');
 } finally {
-  await database().end();
+  await endDatabase();
 }

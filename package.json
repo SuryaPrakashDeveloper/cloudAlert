@@ -13,6 +13,8 @@
     "db:seed": "node --env-file-if-exists=.env.local src/database/seed.ts",
     "worker": "node --env-file-if-exists=.env.local src/worker/index.ts",
     "worker:once": "node --env-file-if-exists=.env.local src/worker/index.ts --once",
+    "demo": "node --env-file-if-exists=.env.local demo-service/server.ts",
+    "test": "node --env-file-if-exists=.env.local --test tests/*.test.ts",
     "test:queue": "node --env-file-if-exists=.env.local --test tests/job-queue.test.ts",
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build --webpack",

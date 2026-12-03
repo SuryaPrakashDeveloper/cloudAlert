@@ -1,4 +1,5 @@
 import { database, transaction } from '../../database/connection.ts';
+import { runSlot } from '../../worker/schedule.ts';
 
 export interface ClaimedJob {
   id: string;
@@ -7,11 +8,13 @@ export interface ClaimedJob {
 }
 
 export async function scheduleWorkspaceCheck() {
-  // The database clock defines the slot for every worker, even across restarts.
-  await database().query(`
-    INSERT INTO job_queue (job_type, schedule_slot, run_at)
-    VALUES ('workspace_check', date_trunc('minute', now()), date_trunc('minute', now()))
-    ON CONFLICT (job_type, schedule_slot) DO NOTHING`);
+  await runSlot('workspace_check', 60, async (client, slot) => {
+    await client.query(`
+      INSERT INTO job_queue (job_type, schedule_slot, run_at)
+      SELECT 'workspace_check', $1, $1 WHERE NOT EXISTS (
+        SELECT 1 FROM job_queue WHERE job_type = 'workspace_check' AND schedule_slot = $1)
+      ON CONFLICT (job_type, schedule_slot) DO NOTHING`, [slot]);
+  });
 }
 
 export async function claimDueJob(): Promise<ClaimedJob | undefined> {

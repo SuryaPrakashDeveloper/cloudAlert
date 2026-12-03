@@ -13,15 +13,22 @@ export function database(): pg.Pool {
 
 export async function transaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
   const client = await database().connect();
+  let discard = false;
   try {
     await client.query('BEGIN');
     const result = await work(client);
     await client.query('COMMIT');
     return result;
   } catch (error) {
-    await client.query('ROLLBACK');
+    try { await client.query('ROLLBACK'); } catch { discard = true; }
     throw error;
   } finally {
-    client.release();
+    client.release(discard);
   }
+}
+
+export async function endDatabase(): Promise<void> {
+  const pool = globals.cloudAlertPool;
+  delete globals.cloudAlertPool;
+  if (pool) await pool.end();
 }

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { database, transaction } from './connection.ts';
+import { endDatabase, transaction } from './connection.ts';
 
 try {
   const key = process.env.DEMO_INGEST_KEY;
@@ -12,9 +12,10 @@ try {
       SELECT id, 'checkout-api', 'Checkout API' FROM teams WHERE name = 'Platform Engineering'
       ON CONFLICT (slug) DO NOTHING`);
     await client.query(`
-      INSERT INTO environments (service_id, name, is_demo)
-      SELECT id, 'staging', true FROM services WHERE slug = 'checkout-api'
-      ON CONFLICT (service_id, name) DO NOTHING`);
+      INSERT INTO environments (service_id, name, is_demo, healthcheck_url)
+      SELECT id, 'staging', true, 'http://127.0.0.1:4001/health' FROM services WHERE slug = 'checkout-api'
+      ON CONFLICT (service_id, name) DO UPDATE SET healthcheck_url = EXCLUDED.healthcheck_url
+      WHERE environments.is_demo`);
     const env = await client.query(`
       SELECT e.id FROM environments e JOIN services s ON s.id = e.service_id
       WHERE s.slug = 'checkout-api' AND e.name = 'staging' AND e.is_demo`);
@@ -26,10 +27,10 @@ try {
       [envId, key.slice(0, 8), createHash('sha256').update(key).digest('hex')]);
     await client.query(`
       INSERT INTO alert_rules (environment_id, rule_type, sustained_seconds)
-      VALUES ($1, 'SERVICE_DOWN', 30), ($1, 'COLLECTOR_SILENT', 120)
+      VALUES ($1, 'SERVICE_DOWN', 30), ($1, 'COLLECTOR_SILENT', 0)
       ON CONFLICT (environment_id, rule_type) DO NOTHING`, [envId]);
   });
   console.log('Seed ready: checkout-api / staging.');
 } finally {
-  await database().end();
+  await endDatabase();
 }
