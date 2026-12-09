@@ -6,7 +6,10 @@ try {
   if (!key || key.length < 32) throw new Error('Set a random DEMO_INGEST_KEY of at least 32 characters.');
   await transaction(async client => {
     await client.query("SELECT pg_advisory_xact_lock(hashtext('cloudalert:seed'))");
-    await client.query("INSERT INTO teams (name) VALUES ('Platform Engineering') ON CONFLICT DO NOTHING");
+    await client.query(`
+      INSERT INTO teams (name, alert_email) VALUES ('Platform Engineering', $1)
+      ON CONFLICT (name) DO UPDATE SET alert_email = EXCLUDED.alert_email
+      WHERE EXCLUDED.alert_email IS NOT NULL`, [process.env.ALERT_RECIPIENT_EMAIL?.trim() || null]);
     await client.query(`
       INSERT INTO services (owner_team_id, slug, name)
       SELECT id, 'checkout-api', 'Checkout API' FROM teams WHERE name = 'Platform Engineering'

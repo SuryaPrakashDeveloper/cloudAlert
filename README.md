@@ -17,6 +17,8 @@ pnpm db:seed
 
 To use a database you already provisioned, fill in `.env.local` from `.env.example` and run the migration and seed commands. Use a random secret and ingestion key of at least 32 characters and an admin password of at least 16 characters.
 
+For a loopback-only demo, `CLOUDALERT_LOCAL_DEMO=true` and a loopback `APP_BASE_URL` enable a 9-character password minimum. Keep the flag disabled for company deployments.
+
 ## Run the milestone
 
 Start the app, worker, and demo service in three separate terminals.
@@ -43,6 +45,14 @@ Open [the local dashboard](http://127.0.0.1:3000) and sign in. The demo serves [
 
 Each schedule stores its last completed slot in `worker_schedules`. The worker records missed slots after downtime in `worker_schedule_gaps` and resumes with a live observation. Probe and heartbeat evaluations are stored in `rule_states`.
 
+## Incidents and email delivery
+
+Set `ALERT_RECIPIENT_EMAIL`, `RESEND_FROM_EMAIL`, `RESEND_API_KEY`, and `APP_BASE_URL` in your private environment. Use a sender accepted by Resend and a dashboard URL reachable by the recipient. Run `pnpm db:migrate` and `pnpm db:seed` after updating the checkout. Seeding assigns the recipient to Platform Engineering.
+
+The worker records a sustained service outage or a silent collector on a healthy service as one incident. Its opening or recovery, timeline entry, and addressed email are written together. The incident detail page shows each delivery attempt count and provider status. A failed delivery also appears on the overview. `SENT` means Resend accepted the message.
+
+The worker polls the outbox every 2.5 seconds. Each message keeps its original sender, recipient, content, and idempotency key across retries. An expired worker claim can be reclaimed after 60 seconds. Transient delivery errors back off within a 23-hour deadline. `pnpm worker:once` also processes one eligible email using the configured provider.
+
 ## Verification
 
 ```powershell
@@ -50,6 +60,7 @@ pnpm worker:once
 pnpm test
 pnpm typecheck
 pnpm build
+pnpm test:incident-ui
 ```
 
-`worker:once` handles the currently due checks and one queue poll. The tests use isolated schemas in the configured database and a temporary local HTTP endpoint.
+The tests use isolated database schemas, local HTTP endpoints, and stubbed email delivery. The incident UI test starts the production build on a temporary loopback port and verifies the email-link sign-in flow and failed-delivery banner.

@@ -4,6 +4,8 @@ import { Brand } from './brand';
 import { signOut } from './actions';
 import { loadEnvironments, monitoringStatus } from '../modules/monitoring/overview';
 import { LiveRefresh } from './live-refresh';
+import { incidentOverview } from '../modules/incidents/read';
+import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,8 +14,9 @@ const timestamp = (date: Date | null) => date ? date.toISOString().replace('T', 
 
 export default async function Overview() {
   await requireAdmin();
-  const [environments, jobs] = await Promise.all([
+  const [environments, incidents, jobs] = await Promise.all([
     loadEnvironments(),
+    incidentOverview(),
     database().query<Job>(`
       SELECT id, job_type, status, run_at, finished_at, attempts FROM job_queue ORDER BY id DESC LIMIT 8`)
   ]);
@@ -22,6 +25,20 @@ export default async function Overview() {
     <header><div className="container topbar"><Brand/><form action={signOut}><button className="quiet">Sign out</button></form></div></header>
     <main className="container overview">
       <div className="title-row"><h1>Monitoring overview</h1><a className="quiet" href="/">Refresh</a></div>
+      {incidents.failure && <aside className="delivery-warning" role="alert">
+        <strong>Failed email deliveries ({incidents.failure.count})</strong>
+        <Link href={'/incidents/' + incidents.failure.incident_id}>View latest failure</Link>
+      </aside>}
+      <section aria-labelledby="incidents-heading">
+        <h2 id="incidents-heading">Incidents <small>{incidents.active.length} active</small></h2>
+        <div className="table-wrap"><table><thead><tr><th>Incident</th><th>Service / environment</th><th>State</th><th>Opened (UTC)</th></tr></thead>
+          <tbody>{[...incidents.active,...incidents.recent].map(i => <tr key={i.id}>
+            <td><Link href={'/incidents/' + i.id}>{i.summary}</Link></td><td>{i.service} / {i.environment}</td>
+            <td><span className={'status ' + i.state.toLowerCase()}>{i.state}</span></td><td>{timestamp(i.opened_at)}</td>
+          </tr>)}</tbody></table>
+          {!incidents.active.length && !incidents.recent.length && <p className="empty">No incidents recorded.</p>}
+        </div>
+      </section>
       <section aria-labelledby="env-heading">
         <h2 id="env-heading">Service environments <small>{environments.length}</small></h2>
         <div className="table-wrap"><table><thead><tr><th>Service / environment</th><th>Status</th><th>Health check (UTC)</th><th>Collector check (UTC)</th><th>Last heartbeat (UTC)</th></tr></thead>

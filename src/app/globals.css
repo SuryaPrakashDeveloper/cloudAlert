@@ -47,3 +47,15 @@ td { border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 input { width: 100%; border: 1px solid #a9bac0; border-radius: 7px; padding: 10px 12px; color: var(--ink); }
 .primary { display: flex; justify-content: space-between; margin-top: 8px; padding: 10px 14px; background: var(--accent); color: white; border: 0; }
 .primary:hover { background: #00554f; }
+.overview a:not(.quiet) { color: var(--accent); text-underline-offset: 3px; }
+.delivery-warning { margin-top: 20px; padding: 12px 16px; border: 1px solid #d6988c; background: #fff0ec; display: flex; flex-wrap: wrap; gap: 12px; }
+.incident-title { margin: 18px 0 8px; }
+.incident-meta { display: flex; flex-wrap: wrap; gap: 16px 36px; margin: 24px 0; }
+.incident-meta dt { font-weight: 600; }
+.incident-meta dd { margin: 0; }
+.timeline { padding-left: 20px; }
+.timeline li { margin-bottom: 12px; }
+.delivery-card { margin: 10px 0; padding: 16px 20px; background: white; border: 1px solid var(--line); border-radius: 10px; }
+.delivery-error { color: #982f2a; }
+.firing { background: #fcece8; color: #982f2a; }
+.resolved, .sent { background: #e1f4ed; color: #146050; }

@@ -111,11 +111,11 @@ test('heartbeat authorization, silence and live health transitions', async t => 
         const since = await pending();
         await endDatabase();
         await silence(); assert.equal(await status(), 'Pending warning');
-        await runScript('src/worker/index.ts', '--once');
+        await runScript('tests/worker-once.ts');
         assert.equal(await status(), 'Service down');
         assert.deepEqual(await pending(), since);
         healthy = true; await health(); assert.equal(await status(), 'Healthy');
-        assert.equal((await database().query('SELECT id FROM incidents UNION ALL SELECT id FROM notification_outbox')).rowCount, 0);
+        assert.equal((await database().query("SELECT id FROM incidents WHERE state='FIRING'")).rowCount, 0);
       });
     } finally {
       const closed = once(server, 'close'); server.close(); server.closeAllConnections(); await closed;

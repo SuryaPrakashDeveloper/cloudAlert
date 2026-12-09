@@ -16,6 +16,7 @@
     "demo": "node --env-file-if-exists=.env.local demo-service/server.ts",
     "test": "node --env-file-if-exists=.env.local --test tests/*.test.ts",
     "test:queue": "node --env-file-if-exists=.env.local --test tests/job-queue.test.ts",
+    "test:incident-ui": "node --env-file-if-exists=.env.local --test tests/incident-ui.e2e.ts",
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build --webpack",
     "start": "next start --hostname 127.0.0.1",
